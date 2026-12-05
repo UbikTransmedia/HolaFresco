@@ -776,12 +776,16 @@ html.js .portada-estatica .pe-cargando { display: flex; }
 @media (prefers-reduced-motion: reduce) { .pe-spinner { animation-duration: 2.4s; } }
 
 /* Perfil: pestañas «Perfil / Intolerancias» y tabla de tolerancias por ingrediente */
-.pestanas-intol { display: flex; flex-wrap: wrap; gap: .4rem; margin: .1rem 0 .6rem; border-bottom: 1px solid var(--borde); }
+.pestanas-intol { display: flex; flex-wrap: wrap; gap: .35rem; margin: .3rem 0 0; padding: 0 .4rem; border-bottom: 2px solid var(--btn-borde); }
+/* Pestañas «de carpeta»: la inactiva, más oscura y apagada; la activa, del color del panel, con borde superior de color
+   y unida al panel (tapa la línea inferior) */
+.pestana { font: inherit; font-weight: 700; padding: .55rem 1rem; border: 2px solid var(--btn-borde); border-bottom: 0; border-radius: 10px 10px 0 0; background: var(--superficie-2); color: var(--texto-suave); cursor: pointer; margin-bottom: -2px; position: relative; }
+.pestana:hover { color: var(--texto); background: color-mix(in srgb, var(--superficie-2) 70%, var(--superficie)); }
+.pestana.activa { background: var(--superficie); color: var(--primario); border-top: 4px solid var(--primario); padding-top: calc(.55rem - 2px); box-shadow: 0 2px 0 var(--superficie); z-index: 1; cursor: default; }
+.pestana:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
+.panel-intol-generales, .panel-tolerancias { border: 2px solid var(--btn-borde); border-top: 0; border-radius: 0 0 var(--radio-sm) var(--radio-sm); padding: .9rem; }
 .panel-intol-generales { display: flex; flex-direction: column; gap: .8rem; }
 .panel-intol-generales[hidden] { display: none; }
-.pestana { font: inherit; font-weight: 600; padding: .55rem .9rem; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--texto-suave); cursor: pointer; margin-bottom: -1px; }
-.pestana:hover { color: var(--texto); }
-.pestana.activa { color: var(--primario); border-bottom-color: var(--primario); }
 .panel-tolerancias[hidden] { display: none; }
 .tol-barra { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin: .6rem 0; }
 .tol-barra .input { flex: 1 1 220px; }
