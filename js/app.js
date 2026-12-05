@@ -55,17 +55,17 @@
     );
   };
 
-  /* ---------- Tema (claro por defecto) ---------- */
+  /* ---------- Tema (huerta por defecto; el botón de la cabecera los recorre en este orden) ---------- */
   const TEMAS = [
+    { id: "huerta", nombre: "Huerta", icono: "🌿", data: "huerta", color: "#3f6b22" },
     { id: "claro", nombre: "Claro", icono: "☀️", data: "light", color: "#b2461f" },
     { id: "oscuro", nombre: "Oscuro", icono: "🌙", data: "dark", color: "#0f0d0c" },
-    { id: "huerta", nombre: "Huerta", icono: "🌿", data: "huerta", color: "#3f6b22" },
     { id: "oceano", nombre: "Océano", icono: "🌊", data: "oceano", color: "#0a1320" },
     { id: "contraste", nombre: "Alto contraste", icono: "◐", data: "contraste", color: "#000000" },
     { id: "sistema", nombre: "Según el sistema", icono: "🖥️" },
   ];
   const mediaOscuro = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
-  const temaActual = () => { const t = DB.leer("ajustes", {}).tema || "claro"; return TEMAS.some((x) => x.id === t) ? t : "claro"; };
+  const temaActual = () => { const t = DB.leer("ajustes", {}).tema || "huerta"; return TEMAS.some((x) => x.id === t) ? t : "huerta"; };
   const temaResuelto = () => { const t = temaActual(); return t === "sistema" ? (mediaOscuro && mediaOscuro.matches ? "oscuro" : "claro") : t; };
   const temaEfectivo = () => TEMAS.find((x) => x.id === temaResuelto()).data;
   const aplicarTema = () => {
@@ -92,7 +92,7 @@
       titulo: "⚙️ Ajustes",
       ancho: "md",
       contenido: [
-        h("section.bloque", h("h3", "Apariencia"), h("p.muted", "El estilo claro es el predeterminado. «Según el sistema» alterna entre claro y oscuro según tu dispositivo. También puedes cambiar de estilo con el botón de la esquina superior derecha."), UI.segmentado({ opciones: TEMAS, valor: temaActual(), ariaLabel: "Tema", alCambiar: fijarTema })),
+        h("section.bloque", h("h3", "Apariencia"), h("p.muted", "El estilo huerta (verde) es el predeterminado. «Según el sistema» alterna entre claro y oscuro según tu dispositivo. También puedes cambiar de estilo con el botón de la esquina superior derecha."), UI.segmentado({ opciones: TEMAS, valor: temaActual(), ariaLabel: "Tema", alCambiar: fijarTema })),
         h("section.bloque", h("h3", "Copia de seguridad"), h("p.muted", "Tus personas, menús y recetas viven en este navegador. Exporta un fichero para guardarlo o pasarlo a otro dispositivo."), h("div.fila-botones", h("button.btn", { type: "button", onClick: () => { UI.descargar(`holafresco-copia-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(DB.exportarTodo(), null, 2)); UI.toast("Copia descargada"); } }, "⬇️ Exportar copia"), h("button.btn", { type: "button", onClick: () => inputImportar.click() }, "⬆️ Importar copia"), inputImportar)),
         h("section.bloque", h("h3", "Recetas ocultas y modificadas"), h("p.muted", `Has modificado ${modificadas} y ocultado ${borradas} ${UI.plural(borradas, "receta", "recetas")}. Ocultar no borra nada del programa: solo deja de mostrarse en este navegador.`),
           borradas ? h("ul.lista-simple.lista-ocultas", Recetas.ocultas().map((r) => h("li", r.nombre, " ", h("button.btn.btn-mini.btn-suave", { type: "button", onClick: () => { Recetas.restaurar(r.id); UI.toast(`«${r.nombre}» vuelve a tu recetario`); m.cerrar(); abrirAjustes(); } }, "Recuperar")))) : null,
@@ -114,7 +114,7 @@
     UI.vaciar(nav);
     for (const r of RUTAS.filter((x) => !x.oculta)) nav.appendChild(h("a.nav-item", { href: "#" + (r.id === "inicio" ? "/" : "/" + r.id), class: r.id === ruta.id ? "activo" : "", "aria-current": r.id === ruta.id ? "page" : null }, h("span.nav-icono", r.icono), h("span.nav-texto", r.nombre)));
     nav.appendChild(h("button.nav-item.nav-btn", { type: "button", onClick: abrirAjustes, title: "Ajustes" }, h("span.nav-icono", "⚙️"), h("span.nav-texto", "Ajustes")));
-    if (!document.querySelector(".btn-tema")) UI.append(document.querySelector(".cabecera"), h("button.btn.btn-icono.btn-tema", { type: "button", onClick: () => { const ciclo = TEMAS.filter((x) => x.data); const i = ciclo.findIndex((x) => x.id === temaResuelto()); const sig = ciclo[(i + 1) % ciclo.length]; fijarTema(sig.id); UI.toast(`Estilo: ${sig.icono} ${sig.nombre}`, "info", 1500); } }, "☀️"));
+    if (!document.querySelector(".btn-tema")) UI.append(document.querySelector(".cabecera"), h("button.btn.btn-icono.btn-tema", { type: "button", onClick: () => { const ciclo = TEMAS.filter((x) => x.data); const i = ciclo.findIndex((x) => x.id === temaResuelto()); const sig = ciclo[(i + 1) % ciclo.length]; fijarTema(sig.id); UI.toast(`Estilo: ${sig.icono} ${sig.nombre}`, "info", 1500); } }, "🌿"));
     aplicarTema();
     UI.vaciar(main);
     main.className = "contenido vista-" + ruta.id;

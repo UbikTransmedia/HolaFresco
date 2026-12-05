@@ -1,20 +1,20 @@
 <!doctype html>
-<html lang="es" data-theme="light">
+<html lang="es" data-theme="huerta">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <meta name="theme-color" content="#c4552d">
+  <meta name="theme-color" content="#3f6b22">
   <script>
-    /* Aplica el tema guardado antes de pintar para evitar parpadeos. Por defecto: claro. */
+    /* Aplica el tema guardado antes de pintar para evitar parpadeos. Por defecto: huerta (verde). */
     (function () {
       document.documentElement.classList.add("js"); // muestra el aviso «Cargando…» de la portada estática
       try {
         var a = JSON.parse(localStorage.getItem("recetador.ajustes") || "{}");
-        var t = a.tema || "claro";
+        var t = a.tema || "huerta";
         if (t === "sistema") t = window.matchMedia("(prefers-color-scheme: dark)").matches ? "oscuro" : "claro";
         var mapa = { claro: "light", oscuro: "dark", huerta: "huerta", oceano: "oceano", contraste: "contraste" };
-        document.documentElement.setAttribute("data-theme", mapa[t] || "light");
+        document.documentElement.setAttribute("data-theme", mapa[t] || "huerta");
       } catch (e) {}
     })();
   </script>
@@ -380,6 +380,6 @@
   <script src="js/views/wizard.js?v=185"></script>
   <script src="js/views/menus.js?v=184"></script>
   <script src="js/views/legal.js?v=181"></script>
-  <script src="js/app.js?v=181"></script>
+  <script src="js/app.js?v=189"></script>
 </body>
 </html>
