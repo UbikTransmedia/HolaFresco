@@ -144,7 +144,17 @@
           h("h3", "Preparación"),
           h("ol.lista-pasos", r.pasos.map((p) => h("li", p))),
           r.consejo ? h("div.consejo", h("strong", "💡 Consejo del cocinero: "), r.consejo) : null,
-          r.alternativa ? h("div.consejo.consejo-alternativa", h("strong", "🔁 Versión alternativa: "), r.alternativa) : null
+          r.alternativa ? h("div.consejo.consejo-alternativa", h("strong", "🔁 Versión alternativa: "), r.alternativa) : null,
+          // Enlaces entre una receta y su versión amigable con intolerancias
+          (() => {
+            const orig = r.versionDe ? Recetas.porId(r.versionDe) : null;
+            const vers = Recetas.versionesDe(r.id);
+            if (!orig && !vers.length) return null;
+            const enlace = (x) => h("button.enlace", { type: "button", onClick: () => { if (m) m.cerrar(); abrirDetalle(x.id); } }, x.nombre);
+            return h("div.consejo.consejo-version", orig
+              ? [h("strong", "🩺 Versión amigable con intolerancias "), "de ", enlace(orig), ": se han sustituido varios ingredientes que suelen sentar mal."]
+              : [h("strong", "🩺 ¿Toleras pocos alimentos? "), "Hay una versión amigable con intolerancias: ", vers.map((v, i) => [i ? ", " : "", enlace(v)]), "."]);
+          })()
         )
       ),
       nut.kcal ? h("section.detalle-nut",

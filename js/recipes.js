@@ -80,6 +80,7 @@
     { id: "facil-digestion", etiqueta: "fácil digestión", nombre: "Fácil digestión", icono: "🫶", desc: "Para intestino irritable o hinchazón: baja en FODMAP, sin picante, alcohol ni fritos, grasa moderada y cocción suave" },
     { id: "de-despensa", etiqueta: "de despensa", calculada: true, nombre: "De despensa", icono: "🥫", desc: "Para neveras pequeñas: como mucho 100 g por ración de ingredientes que necesitan frío; el resto son conservas, secos o productos que aguantan fuera de la nevera (se calcula con los ingredientes)" },
     { id: "bajo-acido-urico", etiqueta: "bajo en ácido úrico", calculada: true, nombre: "Bajo en ácido úrico", icono: "🦶", desc: "Baja en purinas, para el ácido úrico alto o la gota: sin vísceras, caza, marisco, pescado azul pequeño, extractos de carne ni cerveza, y con 150 g de carne o pescado por ración como mucho (se calcula con los ingredientes)" },
+    { id: "amigable-intolerancias", etiqueta: "amigable con intolerancias", nombre: "Amigable con intolerancias", icono: "🩺", desc: "Versiones de recetas en las que se han sustituido a la vez varios ingredientes que suelen sentar mal (ajo, trigo, lácteos de vaca, marisco, embutidos, tomate o patata en cantidad…): de fácil digestión y pensadas para quien tolera pocos alimentos" },
     { id: "bajo-colesterol", etiqueta: "bajo en colesterol", nombre: "Bajo en colesterol", icono: "❤️", desc: "Sin yema en cantidad, mantequilla, nata, quesos grasos, embutidos, carne roja ni marisco rico en colesterol" },
   ];
 
@@ -284,6 +285,13 @@
   };
 
   const porId = (id) => todas().find((r) => r.id === id) || null;
+  /* Versiones amigables con intolerancias de una receta (las que la citan en `versionDe`) */
+  let cacheVersiones = null, cacheVersionesDe = null;
+  const versionesDe = (id) => {
+    const t = todas();
+    if (cacheVersionesDe !== t) { cacheVersiones = new Map(); for (const r of t) if (r.versionDe) cacheVersiones.set(r.versionDe, [...(cacheVersiones.get(r.versionDe) || []), r]); cacheVersionesDe = t; }
+    return cacheVersiones.get(id) || [];
+  };
   const esSemilla = (id) => semilla().some((r) => r.id === id);
 
   const guardar = (receta) => {
@@ -502,6 +510,6 @@
     CATEGORIAS, categoria, COCINAS, cocina, COCCIONES, coccion, CONTUNDENCIAS, contundencia, contundenciaPorKcal, COSTES, coste, ORIGENES, DIETAS, dietaInfo, NECESIDADES, MOMENTOS, DIFICULTADES, PROTEINAS,
     todas, porId, esSemilla, guardar, borrar, restaurar, restaurarTodas, ocultas, duplicar,
     esFavorita, enListaNegra, toggleFavorita, toggleListaNegra, usadasRecientemente, aMarkdown, copiarMarkdown,
-    paginaEstatica, conservacionDe, vidaUtil, indiceIngredientes, todasEtiquetas, filtrar, conflictosVeto, invalidar, enriquecer, ingredientesCon, noAptaPara, listaNombres,
+    paginaEstatica, conservacionDe, vidaUtil, versionesDe, indiceIngredientes, todasEtiquetas, filtrar, conflictosVeto, invalidar, enriquecer, ingredientesCon, noAptaPara, listaNombres,
   };
 })();

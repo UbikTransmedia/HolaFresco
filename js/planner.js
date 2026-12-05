@@ -313,7 +313,18 @@
       }
       return res;
     };
-    const usadas = () => new Set([...asignacion.values()].map((a) => a.recetaId));
+    // Recetas ya en el menú, con su original o sus versiones amigables (casi el mismo plato: no se repiten en la semana)
+    const usadas = () => {
+      const u = new Set();
+      for (const a of asignacion.values()) {
+        const r = a.recetaId && Recetas.porId(a.recetaId);
+        if (!r) continue;
+        u.add(r.id);
+        if (r.versionDe) u.add(r.versionDe);
+        for (const v of Recetas.versionesDe(r.id)) u.add(v.id);
+      }
+      return u;
+    };
     // Ingredientes que ya salen en la semana (para no repetir patata, huevo, limón… en todos los platos)
     const usosIngredientes = () => {
       const m = new Map();

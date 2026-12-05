@@ -776,12 +776,12 @@ html.js .portada-estatica .pe-cargando { display: flex; }
 @media (prefers-reduced-motion: reduce) { .pe-spinner { animation-duration: 2.4s; } }
 
 /* Perfil: pestañas «Perfil / Intolerancias» y tabla de tolerancias por ingrediente */
-.pestanas-persona { display: flex; gap: .4rem; margin: -.2rem 0 1rem; border-bottom: 1px solid var(--borde); }
-.pestanas-persona[hidden] { display: none; }
+.pestanas-intol { display: flex; flex-wrap: wrap; gap: .4rem; margin: .1rem 0 .6rem; border-bottom: 1px solid var(--borde); }
+.panel-intol-generales { display: flex; flex-direction: column; gap: .8rem; }
+.panel-intol-generales[hidden] { display: none; }
 .pestana { font: inherit; font-weight: 600; padding: .55rem .9rem; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--texto-suave); cursor: pointer; margin-bottom: -1px; }
 .pestana:hover { color: var(--texto); }
 .pestana.activa { color: var(--primario); border-bottom-color: var(--primario); }
-.chip-tolerancias { font-weight: 600; }
 .panel-tolerancias[hidden] { display: none; }
 .tol-barra { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin: .6rem 0; }
 .tol-barra .input { flex: 1 1 220px; }
@@ -806,3 +806,6 @@ html.js .portada-estatica .pe-cargando { display: flex; }
 .tol-nivel.tol-no.activo { background: var(--peligro); color: #fff; }
 :root[data-theme="dark"] .tol-nivel.activo, :root[data-theme="oceano"] .tol-nivel.activo { color: #10100f; }
 @media (max-width: 520px) { .tol-fila { flex-direction: column; align-items: stretch; } .tol-niveles { align-self: flex-end; } }
+.consejo-version { background: var(--acento-claro); border-left: 4px solid var(--acento); }
+.enlace { font: inherit; font-weight: 600; padding: 0; border: 0; background: none; color: var(--primario); text-decoration: underline; cursor: pointer; text-align: left; }
+.enlace:hover { color: var(--primario-oscuro); }

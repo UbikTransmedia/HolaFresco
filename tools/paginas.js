@@ -115,7 +115,14 @@ ${anuncio()}<section>
 ${r.pasos.map((p) => `<li>${esc(p)}</li>`).join("\n")}
 </ol>
 </section>
-${r.consejo ? `<aside class="consejo"><strong>💡 Consejo del cocinero:</strong> ${esc(r.consejo)}</aside>\n` : ""}${r.alternativa ? `<aside class="consejo alternativa"><strong>🔁 Versión alternativa:</strong> ${esc(r.alternativa)}</aside>\n` : ""}${n.kcal ? `<section>
+${r.consejo ? `<aside class="consejo"><strong>💡 Consejo del cocinero:</strong> ${esc(r.consejo)}</aside>\n` : ""}${r.alternativa ? `<aside class="consejo alternativa"><strong>🔁 Versión alternativa:</strong> ${esc(r.alternativa)}</aside>\n` : ""}${(() => {
+  // Enlace entre una receta y su versión amigable con intolerancias
+  const orig = r.versionDe && slugs.get(r.versionDe) ? Recetas.porId(r.versionDe) : null;
+  const vers = Recetas.versionesDe(r.id).filter((v) => slugs.has(v.id));
+  const a = (x) => `<a href="/recetas/${slugs.get(x.id)}.html">${esc(x.nombre)}</a>`;
+  if (orig) return `<aside class="consejo version"><strong>🩺 Versión amigable con intolerancias</strong> de ${a(orig)}: se han sustituido varios ingredientes que suelen sentar mal.</aside>\n`;
+  return vers.length ? `<aside class="consejo version"><strong>🩺 ¿Toleras pocos alimentos?</strong> Hay una versión amigable con intolerancias: ${vers.map(a).join(", ")}.</aside>\n` : "";
+})()}${n.kcal ? `<section>
 <h2>Por ración</h2>
 <p class="nut"><span><strong>${n.kcal}</strong> kcal</span><span><strong>${fmtNum(n.prot)} g</strong> proteína</span><span><strong>${fmtNum(n.hc)} g</strong> hidratos</span><span><strong>${fmtNum(n.grasa)} g</strong> grasa</span></p>
 <p class="nota">Calculado a partir de los ingredientes y su preparación, para una ración estándar (un adulto de unas 2.100 kcal al día). En el menú semanal de HolaFresco las cantidades se ajustan a lo que necesita cada persona.</p>
