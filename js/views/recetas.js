@@ -19,7 +19,7 @@
   if (estado.categoria.includes("olla-express")) { estado.categoria = estado.categoria.filter((c) => c !== "olla-express"); if (!estado.coccion.includes("olla-express")) estado.coccion.push("olla-express"); }
 
   /* Personas del hogar con intolerancias (para avisar en tarjetas y detalle) */
-  const hogarConIntol = () => (window.Personas ? window.Personas.todas() : []).filter((p) => (p.intolerancias || []).length);
+  const hogarConIntol = () => (window.Personas ? window.Personas.todas() : []).filter((p) => (p.intolerancias || []).length || (window.Tolerancias && window.Tolerancias.tieneRestricciones(p)));
   const intolHogarIds = () => [...new Set(hogarConIntol().flatMap((p) => p.intolerancias))];
   const guardarEstado = () => DB.guardar("filtrosRecetas", estado);
   const LOTE = 60;
@@ -74,8 +74,9 @@
     return h("div.detalle-alergenos",
       h("span.detalle-alergenos-tit", r.alergenos.length || r.alergenosOpcionales.length ? "Contiene:" : "Sin alérgenos ni intolerancias habituales"),
       r.alergenos.map((id) => chip(id, false)), r.alergenosOpcionales.map((id) => chip(id, true)),
-      no.map((x) => h("div.aviso.aviso-alerta.aviso-mini", `⚠️ No apta para ${x.persona.nombre}: lleva ${x.intolerancias.map((t) => `${Recetas.ingredientesCon(r, t.id).join(", ")} (${t.corto})`).join("; ")}.`)),
-      opcHogar.map((x) => h("div.aviso.aviso-info.aviso-mini", `Para ${x.p.nombre}: prepárala sin ${x.ids.map((id) => Recetas.ingredientesCon(r, id, { opcionales: true }).join(", ")).join(", ")}, que es opcional.`))
+      no.map((x) => h("div.aviso.aviso-alerta.aviso-mini", `⚠️ No apta para ${x.persona.nombre}: lleva ${x.intolerancias.map((t) => `${(t.ingredientes || Recetas.ingredientesCon(r, t.id)).join(", ")} (${t.corto})`).join("; ")}.`)),
+      opcHogar.map((x) => h("div.aviso.aviso-info.aviso-mini", `Para ${x.p.nombre}: prepárala sin ${x.ids.map((id) => Recetas.ingredientesCon(r, id, { opcionales: true }).join(", ")).join(", ")}, que es opcional.`)),
+      window.Tolerancias ? hogarConIntol().map((p) => ({ p, opc: window.Tolerancias.evaluarPersona(r, p).opcionales })).filter((x) => x.opc.length).map((x) => h("div.aviso.aviso-info.aviso-mini", `Para ${x.p.nombre}: prepárala sin ${x.opc.join(", ")}, que es opcional y no lo tolera bien.`)) : null
     );
   };
 
@@ -302,7 +303,7 @@
     const chipsCoccion = grupoChips(Recetas.COCCIONES, "coccion");
     const chipsAlergenos = grupoChips(Catalogo.INTOLERANCIAS.map((t) => ({ id: t.id, icono: t.icono, nombre: "Sin " + t.corto, desc: "Oculta las recetas que lleven " + t.corto + " (salvo como ingrediente opcional)" })), "sinAlergenos");
     const nombresHogar = hogarConIntol().map((p) => p.nombre);
-    const chkHogar = nombresHogar.length ? h("label.chip.chip-check", { title: "Solo recetas sin las intolerancias de " + Recetas.listaNombres(nombresHogar) }, h("input", { type: "checkbox", "aria-label": "Aptas para todo mi hogar", checked: estado.aptaHogar, onChange: (e) => { estado.aptaHogar = e.target.checked; actualizar(); } }), "🏠 Aptas para todo mi hogar") : null;
+    const chkHogar = nombresHogar.length ? h("label.chip.chip-check", { title: "Solo recetas aptas para las intolerancias y tolerancias de " + Recetas.listaNombres(nombresHogar) }, h("input", { type: "checkbox", "aria-label": "Aptas para todo mi hogar", checked: estado.aptaHogar, onChange: (e) => { estado.aptaHogar = e.target.checked; actualizar(); } }), "🏠 Aptas para todo mi hogar") : null;
     const chkTupper = h("label.chip.chip-check", h("input", { type: "checkbox", "aria-label": "Solo para tupper", checked: estado.tupper, onChange: (e) => { estado.tupper = e.target.checked; actualizar(); } }), "🥡 Para tupper");
 
     const inputQ = h("input.input.input-buscar", { type: "search", value: estado.q, placeholder: "Buscar por nombre, ingrediente, cocina o etiqueta…", "aria-label": "Buscar recetas", onInput: UI.debounce((e) => { estado.q = e.target.value; actualizar(); }, 150) });
@@ -343,12 +344,13 @@
       [chipsCat, chipsOrigen, chipsDieta, chipsNecesidades, chipsCocina, chipsCont, chipsCoste, chipsCoccion, chipsAlergenos].forEach((g) => g.pintar());
       const sinAlergenos = [...new Set([...estado.sinAlergenos, ...(estado.aptaHogar ? intolHogarIds() : [])])];
       let lista = Recetas.filtrar({ q: estado.q, categoria: estado.categoria, origen: estado.origen, momento: estado.momento, dieta: estado.dieta, necesidades: estado.necesidades, cocina: estado.cocina, contundencia: estado.contundencia, coste: estado.coste, coccion: estado.coccion, sinAlergenos, tupper: estado.tupper, tiempoMax: estado.tiempoMax, soloFavoritas: estado.soloFavoritas, listaNegra: estado.listaNegra });
+      if (estado.aptaHogar && window.Tolerancias) { const tol = window.Tolerancias.filtro(hogarConIntol()); if (tol) lista = lista.filter((r) => !tol.bloqueada(r)); }
       const ord = estado.orden;
       const porNombre = (a, b) => a.nombre.localeCompare(b.nombre, "es");
       lista.sort((a, b) => ord === "tiempo" ? a.tiempo - b.tiempo || porNombre(a, b) : ord === "kcal" ? (a.nutricion.kcal || 0) - (b.nutricion.kcal || 0) : ord === "prot" ? (b.nutricion.prot || 0) - (a.nutricion.prot || 0) : ord === "categoria" ? a.categoria.localeCompare(b.categoria) || porNombre(a, b) : ord === "favoritas" ? (b.favorita - a.favorita) || porNombre(a, b) : ord === "recientes" ? b.id.localeCompare(a.id) : porNombre(a, b));
       listaActual = lista;
       const total = Recetas.todas().length;
-      const hayFiltros = estado.q || estado.categoria.length || estado.origen.length || estado.momento || estado.dieta !== "toda" || estado.necesidades.length || estado.cocina.length || estado.contundencia.length || estado.coste.length || estado.coccion.length || sinAlergenos.length || estado.tupper || estado.tiempoMax || estado.soloFavoritas || estado.listaNegra;
+      const hayFiltros = estado.q || estado.categoria.length || estado.origen.length || estado.momento || estado.dieta !== "toda" || estado.necesidades.length || estado.cocina.length || estado.contundencia.length || estado.coste.length || estado.coccion.length || sinAlergenos.length || estado.aptaHogar || estado.tupper || estado.tiempoMax || estado.soloFavoritas || estado.listaNegra;
       contador.textContent = hayFiltros ? `${lista.length} de ${total} recetas` : `${total} recetas`;
       btnLimpiar.style.display = hayFiltros ? "" : "none";
       pintarGrid();

@@ -52,7 +52,7 @@
   const personasSeleccionadas = () => [...new Set(st.cfg.personasIds)].map((id) => Personas.porId(id)).filter(Boolean);
   const seleccionar = (id) => { if (!st.cfg.personasIds.includes(id)) st.cfg.personasIds.push(id); };
   /* Huella de la configuración + intolerancias de las personas: si cambia algo, el menú se recalcula */
-  const huellaWizard = () => Planificador.huella(st.cfg) + "|" + JSON.stringify(personasSeleccionadas().map((p) => [p.id, p.intolerancias || []]));
+  const huellaWizard = () => Planificador.huella(st.cfg) + "|" + JSON.stringify(personasSeleccionadas().map((p) => [p.id, p.intolerancias || [], p.gluten || "", p.toleranciasActivas ? p.tolerancias || {} : {}]));
   const intolHogar = () => Planificador.intoleranciasGrupo(personasSeleccionadas());
 
   /* Cargar una configuración previa (desde un menú guardado) */
@@ -219,16 +219,22 @@
       intol.length
         ? [h("p.muted", "Se aplican siempre, como un veto más, porque están en el perfil de las personas que comen esta semana. Se cambian editando a cada persona (paso 1)."),
           h("div.chips-vetos", intol.map((t) => h("span.chip.chip-intol", { title: t.nombre }, t.icono, " Sin ", t.corto, h("small.muted", " · ", Recetas.listaNombres(t.personas)))))]
-        : h("p.muted", "Nadie de esta semana tiene intolerancias o alergias en su perfil. Puedes añadirlas editando a cada persona en el paso 1."));
+        : h("p.muted", "Nadie de esta semana tiene intolerancias o alergias en su perfil. Puedes añadirlas editando a cada persona en el paso 1."),
+      // Tolerancias a ingredientes concretos (pestaña «Intolerancias» del perfil) y gluten
+      (() => {
+        const conTol = window.Tolerancias ? personasSeleccionadas().filter((p) => window.Tolerancias.tieneRestricciones(p)) : [];
+        return conTol.length ? h("div.chips-vetos", conTol.map((p) => { const rs = window.Tolerancias.resumen(p); return h("span.chip.chip-intol", { title: "Se cambia en su perfil, pestaña «Intolerancias»" }, "🩺 ", p.nombre, h("small.muted", " · ", [rs.no ? `${rs.no} no tolerados` : null, rs.poco ? `${rs.poco} en poca cantidad` : null, rs.gluten === "intolerante" ? "gluten: muy poco" : null].filter(Boolean).join(", "))); })) : null;
+      })());
     const total = Recetas.todas().length;
-    const compat = Recetas.todas().filter((r) => !Recetas.conflictosVeto(r, vetosTotales).some((c) => !c.opcional)).length;
+    const tolSemana = window.Tolerancias ? window.Tolerancias.filtro(personasSeleccionadas()) : null;
+    const compat = Recetas.todas().filter((r) => !Recetas.conflictosVeto(r, vetosTotales).some((c) => !c.opcional) && !(tolSemana && tolSemana.bloqueada(r))).length;
     const excluidas = total - compat;
     const porcentaje = total ? Math.round((compat / total) * 100) : 100;
     UI.append(cont,
       bloqueIntol,
       h("section.bloque", h("h3", "Vetos rápidos"), h("p.muted", "Marca grupos enteros (alergias, intolerancias, preferencias) solo para este menú."), grupos),
       h("section.bloque", h("h3", "Ingredientes concretos"), form, libres.length ? chips : h("p.muted", "Todavía no has vetado ningún ingrediente concreto.")),
-      h("div.aviso", { class: porcentaje < 35 ? "aviso-alerta" : "aviso-ok" }, h("strong", `${compat} de ${total} recetas`), ` siguen disponibles con estos vetos${intol.length ? " e intolerancias" : ""}${excluidas ? ` (${excluidas} quedan fuera)` : ""}.`, porcentaje < 35 ? " Con tan pocas opciones el menú repetirá platos; quizá quieras afinar los vetos." : "")
+      h("div.aviso", { class: porcentaje < 35 ? "aviso-alerta" : "aviso-ok" }, h("strong", `${compat} de ${total} recetas`), ` siguen disponibles con estos vetos${intol.length || tolSemana ? " e intolerancias" : ""}${excluidas ? ` (${excluidas} quedan fuera)` : ""}.`, porcentaje < 35 ? " Con tan pocas opciones el menú repetirá platos; quizá quieras afinar los vetos." : "")
     );
   };
 
@@ -384,7 +390,7 @@
         id: DB.uid("menu"),
         nombre: (st.cfg.nombre || "").trim() || nombreSugerido(),
         creado: new Date().toISOString(),
-        personas: personas.map((p) => ({ id: p.id, nombre: p.nombre, avatar: Personas.avatar(p), intolerancias: p.intolerancias || [] })),
+        personas: personas.map((p) => ({ id: p.id, nombre: p.nombre, avatar: Personas.avatar(p), intolerancias: p.intolerancias || [], gluten: p.gluten, toleranciasActivas: !!p.toleranciasActivas, tolerancias: p.toleranciasActivas ? p.tolerancias || {} : {} })),
         raciones: res.raciones,
         reparto: Nutricion.repartoGrupo(personas.map((p) => ({ ...p, avatar: Personas.avatar(p) }))),
         slots: res.slots.map((s) => ({ dia: s.dia, momento: s.momento, recetaId: s.recetaId, obligatoria: !!s.obligatoria, usa: s.usa || [], raciones: res.raciones })),

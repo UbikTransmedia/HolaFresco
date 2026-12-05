@@ -180,6 +180,7 @@
     const lim = limiteTiempo(cfg, diaId);
     if (lim && r.tiempo > lim && (cfg.tiempo.estricto || r.tiempo > lim * 1.5)) return false;
     if (ctx.recientes && ctx.recientes.has(r.id)) return false;
+    if (cfg._tol && cfg._tol.bloqueada(r)) return false; // tolerancias de las personas: estrictas
     return true;
   };
 
@@ -196,6 +197,8 @@
     const intol = intoleranciasGrupo(personas);
     const vetosUsuario = cfg.vetos;
     cfg = conIntolerancias(cfg, intol);
+    const tol = window.Tolerancias ? window.Tolerancias.filtro(personas) : null;
+    if (tol) cfg = { ...cfg, _tol: tol };
     const random = rng(cfg.semilla || Math.floor(Math.random() * 1e9));
     const prefs = Nutricion.preferenciasGrupo(personas);
     const todas = Recetas.todas();
@@ -216,6 +219,7 @@
       const conflictos = Recetas.conflictosVeto(o.receta, vetosUsuario).filter((c) => !c.opcional);
       if (conflictos.length) avisos.push(`Contiene ${[...new Set(conflictos.map((c) => c.ingrediente))].join(", ")} (vetado); se mantiene porque la marcaste como obligatoria.`);
       avisos.push(...avisosIntolerancia(o.receta, intol));
+      if (tol) for (const x of tol.evaluar(o.receta)) for (const b of x.bloqueos) avisos.push(`Lleva ${[...new Set(b.ingredientes)].join(", ")} y ${x.persona.nombre || "alguien"} no lo tolera (${b.item.nombre.toLowerCase()}: ${b.motivo}); se mantiene porque la marcaste como obligatoria.`);
       if (!o.receta.momentos.includes(slot.momento)) avisos.push(`Suele ser plato de ${o.receta.momentos.join("/")}, pero la has fijado en la ${slot.momento}.`);
       if (!cumpleDieta(o.receta, cfg)) avisos.push("No cumple la dieta o las necesidades elegidas; prevalece por ser obligatoria.");
       if (o.receta.enListaNegra) avisos.push("Está en tu lista de excluidas de menús; prevalece por ser obligatoria.");
@@ -260,7 +264,7 @@
       let mejor = null;
       const evaluar = (estricto) => {
         for (const r of conT) {
-          if (!estricto && (!r.dieta || !cumpleDieta(r, cfg) || Recetas.conflictosVeto(r, cfg.vetos).some((c) => !c.opcional))) continue;
+          if (!estricto && (!r.dieta || !cumpleDieta(r, cfg) || Recetas.conflictosVeto(r, cfg.vetos).some((c) => !c.opcional) || (tol && tol.bloqueada(r)))) continue;
           for (const sl of libres) {
             const ok = estricto ? elegible(r, cfg, sl.momento, sl.dia, { recientes }) : r.momentos.includes(sl.momento);
             if (!ok) continue;
@@ -329,7 +333,7 @@
       let candidatos = todas.filter((r) => elegible(r, cfg, slot.momento, slot.dia, { recientes }) && !excluir.has(r.id) && (cfg.permitirRepetir || !ya.has(r.id)));
       if (!candidatos.length && recientes.size) { candidatos = todas.filter((r) => elegible(r, cfg, slot.momento, slot.dia) && !excluir.has(r.id) && (cfg.permitirRepetir || !ya.has(r.id))); if (candidatos.length) avisoRecientes = true; }
       if (!candidatos.length) { candidatos = todas.filter((r) => elegible(r, cfg, slot.momento, slot.dia) && !excluir.has(r.id)); if (candidatos.length && !cfg.permitirRepetir) avisos.push("Receta repetida: no había suficientes recetas compatibles."); }
-      if (!candidatos.length) candidatos = todas.filter((r) => r.momentos.includes(slot.momento) && !r.enListaNegra && !Recetas.conflictosVeto(r, cfg.vetos).some((c) => !c.opcional));
+      if (!candidatos.length) candidatos = todas.filter((r) => r.momentos.includes(slot.momento) && !r.enListaNegra && !Recetas.conflictosVeto(r, cfg.vetos).some((c) => !c.opcional) && !(tol && tol.bloqueada(r)));
       if (!candidatos.length) { asignacion.set(clave(slot), { recetaId: null, avisos: ["No hay ninguna receta compatible con tus filtros para este hueco."] }); continue; }
 
       const deseo = contundenciaDeseada(cfg, slot.momento, prefs);
@@ -358,6 +362,8 @@
           const dif = Math.abs(ORDEN_CONT[r.contundencia] - ORDEN_CONT[deseo]);
           p += dif === 0 ? 2 : dif === 1 ? -0.6 : -2.6;
         } else if (slot.momento === "comida" && r.categoria === "ensaladas" && r.contundencia === "ligera") p -= 0.6;
+        // ingredientes que alguien tolera solo en poca cantidad: mejor si no salen
+        if (tol) p -= tol.penalizacion(r);
         if (prefs.menosLegumbreNoche && slot.momento === "cena" && r.proteina === "legumbre") p -= prefs.menosLegumbreNoche * 2;
         // nevera pequeña: resta según los gramos por ración de ingredientes que necesitan frío
         if (cfg.nevera !== "indiferente") p -= Math.min(6, ((r.gramosNevera || 0) / 100) * (cfg.nevera === "minima" ? 2.2 : 0.45));
@@ -402,10 +408,10 @@
 
     for (const a of asignacion.values()) { const r = Recetas.porId(a.recetaId); if (r && requeridos.length) { const u = usaDe(r); if (u.length) a.usa = u; } }
     // Ingredientes opcionales que conviene quitar por alguna intolerancia (no en huecos que se conservan tal cual)
-    if (intol.length) for (const [k, a] of asignacion) {
+    if (intol.length || tol) for (const [k, a] of asignacion) {
       const r = Recetas.porId(a.recetaId);
       if (!r || fijos.has(k) || a.obligatoria) continue;
-      const extra = avisosIntolerancia(r, intol, { soloOpcionales: true });
+      const extra = [...avisosIntolerancia(r, intol, { soloOpcionales: true }), ...(tol ? tol.avisosOpcionales(r) : [])];
       if (extra.length) a.avisos = [...(a.avisos || []), ...extra];
     }
     const resultado = slots.map((s) => ({ ...s, ...(asignacion.get(clave(s)) || { recetaId: null, avisos: [] }) }));
@@ -474,6 +480,8 @@
   /* Alternativas para un hueco (para elegir a mano), ordenadas por compatibilidad */
   const alternativas = (cfg, slot, excluirIds = [], personas = []) => {
     cfg = conIntolerancias(normalizarConfig(cfg), intoleranciasGrupo(personas));
+    const tol = window.Tolerancias ? window.Tolerancias.filtro(personas) : null;
+    if (tol) cfg = { ...cfg, _tol: tol };
     const ex = new Set(excluirIds);
     const recientes = Recetas.usadasRecientemente(cfg.evitarRepetidasSemanas);
     const compat = Recetas.todas().filter((r) => elegible(r, cfg, slot.momento, slot.dia, { recientes }) && !ex.has(r.id));

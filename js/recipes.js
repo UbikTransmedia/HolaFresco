@@ -426,8 +426,10 @@
     if (!t) return [];
     return [...new Set(r.ingredientes.filter((i) => !!i.opcional === opcionales && t.grupos.some((g) => Catalogo.gruposDe(i.n).includes(g))).map((i) => i.n))];
   };
+  /* Personas para las que una receta no es apta: por alergias e intolerancias (grupos) y por sus tolerancias a ingredientes
+     concretos (Tolerancias); cada motivo trae { id, corto, icono } y, los de tolerancias, sus ingredientes */
   const noAptaPara = (r, personas) => (personas || [])
-    .map((p) => ({ persona: p, intolerancias: (p.intolerancias || []).filter((id) => r.alergenos.includes(id)).map(Catalogo.intolerancia).filter(Boolean) }))
+    .map((p) => ({ persona: p, intolerancias: [...(p.intolerancias || []).filter((id) => r.alergenos.includes(id)).map(Catalogo.intolerancia).filter(Boolean), ...(window.Tolerancias ? window.Tolerancias.motivosNoApta(r, p) : [])] }))
     .filter((x) => x.intolerancias.length);
   const listaNombres = (nombres) => nombres.length <= 1 ? nombres.join("") : nombres.slice(0, -1).join(", ") + " y " + nombres[nombres.length - 1];
 
