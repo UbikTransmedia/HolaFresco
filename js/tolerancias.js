@@ -37,7 +37,7 @@
       const ings = [...usos.get(it.id).values()].sort((a, b) => b.recetas - a.recetas);
       const nom = Catalogo.normalizar(it.nombre);
       return { ...it, ingredientes: ings.map((x) => x.n), similares: ings.map((x) => x.n).filter((n) => !nom.includes(Catalogo.normalizar(n))), recetas: ings.reduce((a, x) => a + x.recetas, 0) };
-    }) })).filter((g) => g.items.length);
+    }).sort((a, b) => a.nombre.localeCompare(b.nombre, "es", { sensitivity: "base" })) })).filter((g) => g.items.length);
     cacheN = recetas.length;
     return cacheVisibles;
   };

@@ -22,12 +22,41 @@
   const avatar = (p) => p.avatar || EMOJIS[(p.nombre || "").length % EMOJIS.length];
 
   /* Diálogo de alta/edición */
+  /* Las alergias e intolerancias se guardan al marcarlas, sin esperar a «Guardar cambios»: si el diálogo se cierra sin
+     querer (clic fuera, Esc) no se pierde el trabajo. De una persona nueva, aún sin guardar, se guarda un borrador que
+     se recupera al volver a abrir «Añadir una persona». */
+  const BORRADOR = "borradorPersona";
+  const limpiarIntol = (q) => {
+    const Tol = window.Tolerancias;
+    if (!Tol) return q;
+    q.intolerancias = q.gluten === "celiaquia" ? [...new Set([...(q.intolerancias || []), "gluten"])] : (q.intolerancias || []).filter((x) => x !== "gluten");
+    q.tolerancias = Object.fromEntries(Object.entries(q.tolerancias || {}).filter(([k, v]) => v !== "si" && Tol.porId(k)));
+    q.toleranciasActivas = Object.keys(q.tolerancias).length > 0;
+    return q;
+  };
+
   const editor = (persona, alGuardar) => {
-    const p = JSON.parse(JSON.stringify(persona || { nombre: "", sexo: "mujer", edad: "", peso: "", altura: "", actividad: "ligera", objetivos: ["mantener"], intolerancias: [], avatar: "" }));
+    const borrador = !(persona && persona.id) ? DB.leer(BORRADOR, null) : null;
+    const p = JSON.parse(JSON.stringify(persona || borrador || { nombre: "", sexo: "mujer", edad: "", peso: "", altura: "", actividad: "ligera", objetivos: ["mantener"], intolerancias: [], avatar: "" }));
     if (!Array.isArray(p.intolerancias)) p.intolerancias = [];
     const Tol = window.Tolerancias;
     if (Tol) { p.gluten = Tol.glutenDe(p); p.tolerancias = { ...(p.tolerancias || {}) }; p.toleranciasActivas = true; } // las marcas concretas definen sus intolerancias
-    let m;
+    let m, enviado = false, descartar = false, cambiosIntol = false;
+    const estadoGuardado = h("span.tol-guardado", { "aria-live": "polite" });
+    const autoguardar = () => {
+      if (persona && persona.id) {
+        // Solo los campos de alergias e intolerancias; el resto sigue esperando a «Guardar cambios»
+        const lista = todas(), i = lista.findIndex((x) => x.id === persona.id);
+        if (i < 0) return;
+        lista[i] = limpiarIntol({ ...lista[i], intolerancias: [...p.intolerancias], gluten: p.gluten, tolerancias: { ...(p.tolerancias || {}) } });
+        DB.guardar("personas", lista); // sin avisar aún a las vistas: se avisa al cerrar el diálogo
+        cambiosIntol = true;
+        estadoGuardado.textContent = "✓ Guardado";
+      } else {
+        DB.guardar(BORRADOR, p);
+        estadoGuardado.textContent = "✓ Borrador guardado";
+      }
+    };
 
     const previa = h("div.persona-previa", { "aria-live": "polite" });
     const pintarPrevia = () => {
@@ -82,12 +111,12 @@
     // El gluten tiene su propio selector (tolerante / intolerancia / celiaquía)
     const intolerancias = h("div.chips-check", { role: "group", "aria-label": "Intolerancias y alergias" }, Catalogo.INTOLERANCIAS.filter((t) => !Tol || t.id !== "gluten").map((t) =>
       h("label.chip.chip-check", { title: "Evita: " + t.grupos.flatMap((g) => (Catalogo.GRUPOS.find((x) => x.id === g) || {}).claves || []).slice(0, 8).join(", ").replace(/\*/g, "") + "…" },
-        h("input", { type: "checkbox", "aria-label": t.nombre, checked: p.intolerancias.includes(t.id), onChange: (e) => { p.intolerancias = e.target.checked ? [...new Set([...p.intolerancias, t.id])] : p.intolerancias.filter((x) => x !== t.id); pintarResumenIntol(); } }), t.icono, " ", t.nombre)));
+        h("input", { type: "checkbox", "aria-label": t.nombre, checked: p.intolerancias.includes(t.id), onChange: (e) => { p.intolerancias = e.target.checked ? [...new Set([...p.intolerancias, t.id])] : p.intolerancias.filter((x) => x !== t.id); pintarResumenIntol(); autoguardar(); } }), t.icono, " ", t.nombre)));
     pintarResumenIntol();
 
     /* Gluten: celiaquía = veto estricto (como la antigua intolerancia «gluten»); intolerancia = sin gluten o muy poco */
     const selGluten = Tol ? h("div.campo", h("span.campo-etiqueta", "Gluten"),
-      segmentado({ opciones: Tol.GLUTEN, valor: p.gluten, ariaLabel: "Gluten", alCambiar: (v) => { p.gluten = v; p.intolerancias = v === "celiaquia" ? [...new Set([...p.intolerancias, "gluten"])] : p.intolerancias.filter((x) => x !== "gluten"); pintarResumenIntol(); pintarResumenTol(); } }),
+      segmentado({ opciones: Tol.GLUTEN, valor: p.gluten, ariaLabel: "Gluten", alCambiar: (v) => { p.gluten = v; p.intolerancias = v === "celiaquia" ? [...new Set([...p.intolerancias, "gluten"])] : p.intolerancias.filter((x) => x !== "gluten"); pintarResumenIntol(); pintarResumenTol(); autoguardar(); } }),
       h("span.campo-ayuda", "Con «intolerancia o sensibilidad» se admiten recetas con muy poco gluten (un poco de harina para espesar, salsa de soja…); con «celiaquía», ninguna.")) : null;
 
     /* Alergias e intolerancias, en dos pestañas dentro de su sección: «Generales» (alergias por grupos y gluten) y
@@ -130,7 +159,7 @@
         const pintar = () => {
           UI.vaciar(ctrl);
           const v = Tol.nivel(p, it.id);
-          for (const n of Tol.NIVELES) ctrl.appendChild(h("button.tol-nivel", { type: "button", role: "radio", class: `tol-${n.id}${v === n.id ? " activo" : ""}`, "aria-checked": v === n.id ? "true" : "false", title: n.nombre, onClick: () => { if (n.id === "si") delete p.tolerancias[it.id]; else p.tolerancias[it.id] = n.id; pintar(); el.className = "tol-fila tol-fila-" + n.id; pintarResumenTol(); } }, n.corto));
+          for (const n of Tol.NIVELES) ctrl.appendChild(h("button.tol-nivel", { type: "button", role: "radio", class: `tol-${n.id}${v === n.id ? " activo" : ""}`, "aria-checked": v === n.id ? "true" : "false", title: n.nombre, onClick: () => { if (n.id === "si") delete p.tolerancias[it.id]; else p.tolerancias[it.id] = n.id; pintar(); el.className = "tol-fila tol-fila-" + n.id; pintarResumenTol(); autoguardar(); } }, n.corto));
         };
         const similares = it.similares.length ? it.similares.slice(0, 6).join(", ") + (it.similares.length > 6 ? ` y ${it.similares.length - 6} más` : "") : "";
         const el = h("div.tol-fila", { class: "tol-fila-" + Tol.nivel(p, it.id) },
@@ -148,7 +177,7 @@
       };
       UI.append(panelTol,
         h("p.muted", "Marca cómo le sienta cada ingrediente. ", h("strong", "Sí"), ": sin límite. ", h("strong", "Poco"), ": solo recetas que lo lleven en poca cantidad por ración. ", h("strong", "No"), ": ninguna receta que lo lleve (si es opcional, te avisaremos para prepararla sin él). Cada fila incluye los ingredientes de las recetas que se comportan igual al digerirse. Solo aparecen los ingredientes que usa alguna receta. Abre cada grupo para marcarlos."),
-        h("div.tol-barra", buscar, h("button.btn.btn-suave.btn-mini", { type: "button", onClick: async () => { if (await UI.confirmar({ titulo: "Marcar todo como tolerado", mensaje: "Se borrarán todas las marcas de ingredientes concretos.", textoOk: "Sí, borrar marcas" })) { p.tolerancias = {}; pintarPanelTol(); pintarResumenTol(); } } }, "↺ Todo tolerado")),
+        h("div.tol-barra", buscar, h("button.btn.btn-suave.btn-mini", { type: "button", onClick: async () => { if (await UI.confirmar({ titulo: "Marcar todo como tolerado", mensaje: "Se borrarán todas las marcas de ingredientes concretos.", textoOk: "Sí, borrar marcas" })) { p.tolerancias = {}; pintarPanelTol(); pintarResumenTol(); autoguardar(); } } }, "↺ Todo tolerado")),
         resumenPanel,
         secciones);
     };
@@ -167,7 +196,7 @@
       h("div.campo", h("span.campo-etiqueta", "Nivel de actividad"), segmentado({ opciones: Nutricion.ACTIVIDADES, valor: p.actividad, ariaLabel: "Nivel de actividad", alCambiar: (v) => { p.actividad = v; pintarPrevia(); } })),
       h("div.campo", h("span.campo-etiqueta", "¿Qué te gustaría conseguir? ", h("span.muted", "(puedes marcar varios)")), objetivos),
       Tol
-        ? h("div.campo.campo-intol", h("span.campo-etiqueta", "Alergias e intolerancias ", h("span.muted", "(opcional)")), pestanas,
+        ? h("div.campo.campo-intol", h("span.campo-etiqueta", "Alergias e intolerancias ", h("span.muted", "(opcional · se guardan al marcarlas)"), " ", estadoGuardado), pestanas,
           UI.append(panelGen, intolerancias, resumenIntol, selGluten), panelTol)
         : h("div.campo", h("span.campo-etiqueta", "Alergias e intolerancias ", h("span.muted", "(opcional)")), intolerancias, resumenIntol),
       previa
@@ -180,12 +209,10 @@
       p.edad = p.edad ? Number(p.edad) : "";
       p.peso = p.peso ? Number(p.peso) : "";
       p.altura = p.altura ? Number(p.altura) : "";
-      if (Tol) {
-        p.intolerancias = p.gluten === "celiaquia" ? [...new Set([...p.intolerancias, "gluten"])] : p.intolerancias.filter((x) => x !== "gluten");
-        for (const [k, v] of Object.entries(p.tolerancias)) if (v === "si" || !Tol.porId(k)) delete p.tolerancias[k];
-        p.toleranciasActivas = Object.keys(p.tolerancias).length > 0;
-      }
+      limpiarIntol(p);
       const id = guardar(p);
+      enviado = true;
+      DB.borrar(BORRADOR);
       m.cerrar();
       UI.toast(persona && persona.id ? `Datos de ${p.nombre} actualizados` : `${p.nombre} ya forma parte del hogar`);
       alGuardar && alGuardar(id);
@@ -196,9 +223,22 @@
       titulo: persona && persona.id ? `Editar a ${persona.nombre}` : "Añadir una persona",
       ancho: "lg",
       contenido: form,
-      pie: [h("button.btn", { type: "button", onClick: () => m.cerrar() }, "Cancelar"), h("button.btn.btn-primario", { type: "button", onClick: enviar }, persona && persona.id ? "Guardar cambios" : "Añadir")],
+      alCerrar: () => {
+        if (enviado) return;
+        if (persona && persona.id) {
+          if (!cambiosIntol) return;
+          document.dispatchEvent(new CustomEvent("personas:cambio"));
+          UI.toast(`Alergias e intolerancias de ${persona.nombre} guardadas`);
+          alGuardar && alGuardar(persona.id);
+        } else if (!descartar && (p.nombre.trim() || p.intolerancias.length || Object.keys(p.tolerancias || {}).length)) {
+          DB.guardar(BORRADOR, p);
+          UI.toast("Guardado como borrador: lo recuperarás al volver a «Añadir una persona»");
+        }
+      },
+      pie: [h("button.btn", { type: "button", onClick: () => { descartar = true; if (!(persona && persona.id)) DB.borrar(BORRADOR); m.cerrar(); } }, persona && persona.id ? "Cerrar" : "Descartar"), h("button.btn.btn-primario", { type: "button", onClick: enviar }, persona && persona.id ? "Guardar cambios" : "Añadir")],
     });
     if (Tol) { pintarResumenTol(); mostrar(); }
+    if (borrador) UI.toast("Hemos recuperado el borrador que dejaste a medias");
     return m;
   };
 

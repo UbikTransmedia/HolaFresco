@@ -813,3 +813,4 @@ html.js .portada-estatica .pe-cargando { display: flex; }
 .consejo-version { background: var(--acento-claro); border-left: 4px solid var(--acento); }
 .enlace { font: inherit; font-weight: 600; padding: 0; border: 0; background: none; color: var(--primario); text-decoration: underline; cursor: pointer; text-align: left; }
 .enlace:hover { color: var(--primario-oscuro); }
+.tol-guardado { font-size: .8rem; font-weight: 600; color: var(--primario); margin-left: .3rem; }
