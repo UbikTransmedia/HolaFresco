@@ -32,7 +32,9 @@
   const porId = (id) => todos().find((m) => m.id === id) || null;
   const guardar = (menu) => { const lista = DB.leer("menus", []); const i = lista.findIndex((m) => m.id === menu.id); if (i >= 0) lista[i] = menu; else lista.push(menu); DB.guardar("menus", lista); };
   const borrar = (id) => DB.guardar("menus", DB.leer("menus", []).filter((m) => m.id !== id));
-  window.Menus = { todos, porId, guardar, borrar };
+  /* Cambiar el nombre de un menú: también el de su configuración, para que «Rehacer con esta configuración» lo conserve */
+  const renombrar = (menu, nombre) => { menu.nombre = nombre; if (menu.cfg) menu.cfg.nombre = nombre; guardar(menu); };
+  window.Menus = { todos, porId, guardar, borrar, renombrar };
 
   const ajustes = () => DB.leer("ajustes", { formatoCopia: "markdown", incluirBasicos: false });
   const guardarAjustes = (a) => DB.guardar("ajustes", { ...ajustes(), ...a });
@@ -55,7 +57,7 @@
         h("div.tarjeta-menu-meta", h("span", `🍽️ ${nRecetas} comidas · ${dias} días`), h("span", `👥 ${(m.personas || []).map((p) => p.nombre).join(", ") || "—"}`), h("span", `🛒 ${nItems} ingredientes${hechos ? ` · ${Math.min(hechos, nItems)} marcados` : ""}`)),
         h("div.tarjeta-menu-acciones",
           h("button.btn.btn-mini", { type: "button", onClick: (e) => { e.stopPropagation(); window.App.ir(`/menus/${m.id}?tab=compra`); } }, "🛒 Lista de la compra"),
-          h("button.btn.btn-mini.btn-suave", { type: "button", onClick: async (e) => { e.stopPropagation(); const n = await UI.pedirTexto({ titulo: "Renombrar menú", etiqueta: "Nombre", valor: m.nombre }); if (n) { m.nombre = n; guardar(m); window.App.render(); } } }, "✏️"),
+          h("button.btn.btn-mini.btn-suave", { type: "button", onClick: async (e) => { e.stopPropagation(); const n = await UI.pedirTexto({ titulo: "Renombrar menú", etiqueta: "Nombre", valor: m.nombre }); if (n) { renombrar(m, n.trim()); window.App.render(); } } }, "✏️"),
           h("button.btn.btn-mini.btn-suave", { type: "button", title: "Borrar", onClick: async (e) => { e.stopPropagation(); if (await UI.confirmar({ titulo: "Borrar menú", mensaje: `¿Borrar «${m.nombre}» y su lista de la compra? No se puede deshacer.`, textoOk: "Borrar", peligro: true })) { borrar(m.id); UI.toast("Menú borrado"); window.App.render(); } } }, "🗑")
         )
       ));
@@ -110,6 +112,8 @@
     /* --- Exportar a PDF: plan (índice enlazado) + lista de la compra + recetas + lista de la compra en Markdown --- */
     const exportarPDF = () => {
       const { Documento } = window.PDF;
+      const guardado = porId(menu.id); // el nombre más reciente, aunque se haya cambiado desde otra vista o pestaña
+      if (guardado && guardado.nombre) menu.nombre = guardado.nombre;
       const doc = new Documento({ titulo: `${menu.nombre} · HolaFresco`, pie: `HolaFresco · ${menu.nombre}` });
       const slots = slotsOrdenados().filter((s) => Recetas.porId(s.recetaId));
       const kSlot = (s) => `r-${s.dia}-${s.momento}`;
@@ -223,7 +227,7 @@
     const cab = h("header.vista-cab.vista-cab-menu",
       h("div", h("a.enlace-volver", { href: "#/menus" }, "← Mis menús"), h("h1", menu.nombre), h("p.vista-desc", `${menu.slots.filter((s) => s.recetaId).length} comidas · ${(menu.personas || []).map((p) => `${p.avatar || ""} ${p.nombre}`.trim()).join(", ")} · ${textoRacionesMenu(menu)} · creado el ${UI.fmtFecha(menu.creado)}`)),
       h("div.acciones-cab",
-        h("button.btn.btn-suave", { type: "button", onClick: async () => { const n = await UI.pedirTexto({ titulo: "Renombrar menú", etiqueta: "Nombre", valor: menu.nombre }); if (n) { menu.nombre = n; guardar(menu); window.App.render(); } } }, "✏️ Renombrar"),
+        h("button.btn.btn-suave", { type: "button", onClick: async () => { const n = await UI.pedirTexto({ titulo: "Renombrar menú", etiqueta: "Nombre", valor: menu.nombre }); if (n) { renombrar(menu, n.trim()); window.App.render(); } } }, "✏️ Renombrar"),
         h("button.btn.btn-suave", { type: "button", title: "Abrir el asistente con la misma configuración", onClick: () => { window.Vistas.wizard.cargarConfig(menu.cfg || {}); window.App.ir("/wizard"); } }, "🔁 Rehacer con esta configuración"),
         h("button.btn.btn-peligro-suave", { type: "button", onClick: async () => { if (await UI.confirmar({ titulo: "Borrar menú", mensaje: `¿Borrar «${menu.nombre}»? No se puede deshacer.`, textoOk: "Borrar", peligro: true })) { borrar(menu.id); UI.toast("Menú borrado"); window.App.ir("/menus"); } } }, "🗑 Borrar")
       )
