@@ -202,8 +202,10 @@
       doc.mono(mdLista);
       doc.adjuntar("lista-de-la-compra.md", mdLista, "Lista de la compra en Markdown");
 
-      const slug = Catalogo.normalizar(menu.nombre).replace(/[^a-z0-9ñ]+/g, "-").replace(/^-|-$/g, "") || "menu";
-      UI.descargar(`${slug}.pdf`, doc.bytes(), "application/pdf");
+      // El fichero se llama igual que el menú (el título del PDF): solo se quitan los caracteres que Windows, macOS o
+      // Android no admiten en un nombre de fichero, y los puntos o espacios del final («dic.» → «dic»).
+      const nombreFichero = (menu.nombre || "").replace(/[\u0000-\u001f"*?<>|]+/g, "").replace(/\s*:\s*/g, " - ").replace(/[\\/]+/g, "-").replace(/\s+/g, " ").replace(/[\s.]+$/, "").trim() || "Menú";
+      UI.descargar(`${nombreFichero}.pdf`, doc.bytes(), "application/pdf");
       UI.toast(`PDF descargado: ${doc.paginas.length} páginas.`);
       return doc;
     };
